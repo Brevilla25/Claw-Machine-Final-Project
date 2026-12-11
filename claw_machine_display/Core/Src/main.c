@@ -52,7 +52,7 @@ typedef enum { PLAY_GAME, PRIZE_CARRY, GAME_OVER } game_state_t;
 
 
 //Button
-#define COUNTDOWN_SECONDS  60      // use 10 while testing
+#define COUNTDOWN_SECONDS  80      // use 10 while testing
 #define RESULT_SHOW_MS     4000
 #define BUTTON_PORT      GPIOF
 #define BUTTON_PIN       GPIO_PIN_12
