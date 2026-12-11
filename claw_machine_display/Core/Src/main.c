@@ -28,7 +28,8 @@
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 
-typedef enum { PLAY_GAME, PRIZE_CARRY, GAME_OVER } game_state_t;
+typedef enum {START, PLAY_GAME, PRIZE_CARRY, GAME_OVER } game_state_t;
+
 
 
 /* USER CODE END PTD */
@@ -48,7 +49,8 @@ typedef enum { PLAY_GAME, PRIZE_CARRY, GAME_OVER } game_state_t;
 /* Time per step = (STEP_PERIOD + 1) x 0.1 ms.
  * 19 = 2 ms, 39 = 4 ms, 59 = 6 ms, 99 = 10 ms, 199 = 20 ms.
  * If the motors only vibrate, make this number bigger. */
-#define STEP_PERIOD  30
+#define STEP_PERIOD  4
+
 
 
 //Button
@@ -67,7 +69,8 @@ typedef enum { PLAY_GAME, PRIZE_CARRY, GAME_OVER } game_state_t;
 
 //sensor
 #define PRIZE_ADC_CHANNEL  ADC_CHANNEL_8
-#define PRIZE_THRESHOLD    60    //the sensor fully covered
+#define PRIZE_THRESHOLD    300
+//the sensor fully cover
 #define PRIZE_HITS         3        // readings in a row that must be dark
 #define PRIZE_WINDOW_MS    5000     // how long to watch after the drop
 
@@ -91,9 +94,11 @@ TIM_HandleTypeDef htim4;
 static uint16_t joy_cx = 2048, joy_cy = 2048;   // centers, measured at startup
 
 //servo + button
-static game_state_t game_state = PLAY_GAME;
+//static game_state_t game_state = PLAY_GAME;
 static int32_t  seconds_left = COUNTDOWN_SECONDS;
 static uint32_t last_tick = 0, over_tick = 0;
+
+static game_state_t game_state = START;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -110,6 +115,7 @@ static void lcd_show(uint8_t ch);
 static void lcd_init(void);
 static void lcd_print(const char *str);
 
+
 //joystick  + motor
 static uint8_t joystick_read(uint16_t *x, uint16_t *y);
 static void joystick_calibrate(void);
@@ -121,6 +127,7 @@ static void lcd_set_cursor(uint8_t row, uint8_t col);
 static void show_time(int32_t s);
 static void start_round(void);
 static void end_round(const char *line1, const char *line2);
+static void show_start_screen(void);
 
 /* USER CODE END PFP */
 
@@ -349,7 +356,16 @@ static uint8_t prize_detected(uint32_t window_ms)
 	}
 	return 0;
 }
+static void show_start_screen(void) {
+	lcd_clear();
+	lcd_set_cursor(0,0);
+	lcd_print("Press button");
+	lcd_set_cursor(1,0);
+	lcd_print("to start");
+	game_state = START;
 
+
+}
 
 /* USER CODE END 0 */
 
@@ -386,14 +402,7 @@ int main(void)
 	MX_TIM2_Init();
 	MX_ADC1_Init();
 	/* USER CODE BEGIN 2 */
-	lcd_init();
-	lcd_print(" Are you ready?");
-	HAL_Delay(3000);
-	lcd_send(0x01); HAL_Delay(2);
-	lcd_print("Get Set...");
-	HAL_Delay(3000);
-	lcd_send(0x01); HAL_Delay(2);
-	lcd_print("     GO!");
+
 
 
 	HAL_TIM_PWM_Start(&htim4, TIM_CHANNEL_4);
@@ -409,8 +418,10 @@ int main(void)
 
 
 
-	joystick_calibrate();
-	start_round();
+	//joystick_calibrate();
+
+	show_start_screen();
+
 
 	/* USER CODE END 2 */
 
@@ -423,6 +434,25 @@ int main(void)
 		/* USER CODE BEGIN 3 */
 
 		switch (game_state) {
+		case START:
+			if (button_pressed()) {
+				//wait for the button to be let go
+				while (HAL_GPIO_ReadPin(BUTTON_PORT, BUTTON_PIN) == BUTTON_PRESSED) {
+									HAL_Delay(10);
+								}
+				lcd_init();
+				lcd_print(" Are you ready?");
+				HAL_Delay(3000);
+				lcd_send(0x01); HAL_Delay(2);
+				lcd_print("Get Set...");
+				HAL_Delay(3000);
+				lcd_send(0x01); HAL_Delay(2);
+				lcd_print("     GO!");
+				HAL_Delay(2);
+				start_round();
+
+			}
+			break;
 
 		case PLAY_GAME:
 			joystick_update();
@@ -488,7 +518,7 @@ int main(void)
 
 		case GAME_OVER:
 			if (HAL_GetTick() - over_tick >= RESULT_SHOW_MS) {
-				start_round();
+				show_start_screen();
 			}
 			break;
 		}

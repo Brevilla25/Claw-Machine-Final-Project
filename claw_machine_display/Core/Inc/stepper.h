@@ -27,6 +27,9 @@ typedef enum { AXIS_X = 0, AXIS_Y = 1 } Axis;
 
 #define STEPS_PER_MM    (STEPS_PER_REV / MM_PER_REV)
 
+#define x_ticks_per_step 6 //this is the servo belt
+#define y_ticks_per_step 3 //this is the arm belt
+
 void    Stepper_Init(void);                       /* all coils off */
 void    Stepper_MoveSteps(Axis axis, int32_t steps); /* + or -, returns immediately */
 void    Stepper_MoveMM(Axis axis, float mm);      /* + or -, returns immediately */
