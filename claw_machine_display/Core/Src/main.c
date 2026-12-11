@@ -51,7 +51,7 @@ typedef enum { PLAY_GAME, PRIZE_CARRY, GAME_OVER } game_state_t;
 #define STEP_PERIOD  30
 
 
-//Servo + Button
+//Button
 #define COUNTDOWN_SECONDS  60      // use 10 while testing
 #define RESULT_SHOW_MS     4000
 #define BUTTON_PORT      GPIOF
@@ -59,7 +59,7 @@ typedef enum { PLAY_GAME, PRIZE_CARRY, GAME_OVER } game_state_t;
 #define BUTTON_PRESSED   GPIO_PIN_RESET   // pull-up: pressed = low
 
 
-
+//servo
 #define ANGLE_UP         0
 #define ANGLE_DOWN       180
 #define STEP_DELAY_MS    15
@@ -104,13 +104,12 @@ static void MX_TIM2_Init(void);
 static void MX_ADC1_Init(void);
 /* USER CODE BEGIN PFP */
 //write here so order doesn't matter
-
-
 static void lcd_write(uint8_t rs, uint8_t byte);
-static void lcd_cmd(uint8_t cmd);
-static void lcd_data(uint8_t ch);
+static void lcd_send(uint8_t cmd);
+static void lcd_show(uint8_t ch);
 static void lcd_init(void);
 static void lcd_print(const char *str);
+
 //joystick  + motor
 static uint8_t joystick_read(uint16_t *x, uint16_t *y);
 static void joystick_calibrate(void);
@@ -148,21 +147,22 @@ static void lcd_write(uint8_t rs, uint8_t byte)
 	HAL_Delay(1);
 }
 
-//the display treates the byte as an instruction
-static void lcd_cmd(uint8_t cmd) {
-	// RS low: the display treats the byte as an instruction.
+//sends an instruction: clear the screen, move the cursor, etc.
+static void lcd_send(uint8_t cmd) {
+	//RS low: the display treats the byte as an instruction.
 	lcd_write(0, cmd);
 }
 
-static void lcd_data(uint8_t ch) {
+//sends a character
+static void lcd_show(uint8_t ch) {
 	lcd_write(1, ch);
 
 }
-
+//outputting stuff on the screen
 static void lcd_print(const char *str) {
 	//C stores a zero byte at the end of the string, the while loop will return false for zero, so the loop stops
 	while (*str) {
-		lcd_data((uint8_t) *str);
+		lcd_show((uint8_t) *str);
 		str++;
 
 
@@ -174,12 +174,12 @@ static void lcd_init(void) {
 
 
 	HAL_Delay(50);
-	lcd_cmd(0x38);  HAL_Delay(5);
-	lcd_cmd(0x38);  HAL_Delay(1);
-	lcd_cmd(0x38);  HAL_Delay(1);
-	lcd_cmd(0x0C);  HAL_Delay(1);
-	lcd_cmd(0x01);  HAL_Delay(2);
-	lcd_cmd(0x06);  HAL_Delay(1);
+	lcd_send(0x38);  HAL_Delay(5);
+	lcd_send(0x38);  HAL_Delay(1);
+	lcd_send(0x38);  HAL_Delay(1);
+	lcd_send(0x0C);  HAL_Delay(1);
+	lcd_send(0x01);  HAL_Delay(2);
+	lcd_send(0x06);  HAL_Delay(1);
 
 
 
@@ -223,7 +223,8 @@ static uint8_t button_pressed(void)
 
 //Motor + Joystick code - used for the stepper motor
 
-
+//chooses an ADC pin to measure the voltage of and gives back a number from 0 to 4095
+//It returns 1 if the reading worked and 0 if it failed (both the joystick and the prize sensor use it)
 static uint8_t adc_read_channel(uint32_t channel, uint16_t *out)
 {
 	ADC_ChannelConfTypeDef cfg = {0};
@@ -242,6 +243,7 @@ static uint8_t adc_read_channel(uint32_t channel, uint16_t *out)
 	return ok;
 }
 
+//Uses adc_read_channel twice, once for X (PA0) and once for Y (PA1) fills in both numbers if both readings work
 static uint8_t joystick_read(uint16_t *x, uint16_t *y)
 {
 	uint16_t a, b;
@@ -252,6 +254,9 @@ static uint8_t joystick_read(uint16_t *x, uint16_t *y)
 	return 1;
 }
 
+
+//runs once at run, it reads the stick 16 times while you're not touching it and averages the results
+//the average is the center
 static void joystick_calibrate(void)     // call once, with the stick untouched
 {
 	uint32_t sx = 0, sy = 0;
@@ -263,7 +268,8 @@ static void joystick_calibrate(void)     // call once, with the stick untouched
 	}
 	if (n) { joy_cx = sx / n; joy_cy = sy / n; }
 }
-
+//(run it every pass of the loop) reads the stick and compares it to the center
+//If the stick is pushed past the "dead zone" and the motor is idle it queues a small move of 64 steps in that direction.
 static void joystick_update(void)
 {
 	uint16_t x, y;
@@ -281,7 +287,7 @@ static void joystick_update(void)
 
 
 //servo + button
-static void lcd_clear(void) { lcd_cmd(0x01); HAL_Delay(2); }
+static void lcd_clear(void) { lcd_send(0x01); HAL_Delay(2); }
 
 
 /* Where the pointer inside the LCD is pointing to
@@ -292,7 +298,7 @@ static void lcd_clear(void) { lcd_cmd(0x01); HAL_Delay(2); }
  */
 static void lcd_set_cursor(uint8_t row, uint8_t col)
 {
-	lcd_cmd(0x80 | (row * 0x40 + col));
+	lcd_send(0x80 | (row * 0x40 + col));
 }
 
 static void show_time(int32_t s)
@@ -328,7 +334,7 @@ static void end_round(const char *line1, const char *line2)
 	game_state = GAME_OVER;
 }
 
-static uint8_t prize_detected_within(uint32_t window_ms)
+static uint8_t prize_detected(uint32_t window_ms)
 {
 	uint32_t t0 = HAL_GetTick();
 	uint8_t hits = 0;
@@ -383,10 +389,10 @@ int main(void)
 	lcd_init();
 	lcd_print(" Are you ready?");
 	HAL_Delay(3000);
-	lcd_cmd(0x01); HAL_Delay(2);
+	lcd_send(0x01); HAL_Delay(2);
 	lcd_print("Get Set...");
 	HAL_Delay(3000);
-	lcd_cmd(0x01); HAL_Delay(2);
+	lcd_send(0x01); HAL_Delay(2);
 	lcd_print("     GO!");
 
 
@@ -405,9 +411,6 @@ int main(void)
 
 	joystick_calibrate();
 	start_round();
-
-
-	// 10 characters, row 2
 
 	/* USER CODE END 2 */
 
@@ -476,7 +479,7 @@ int main(void)
 				lcd_set_cursor(0, 0);
 				lcd_print("Checking...");
 
-				if (prize_detected_within(PRIZE_WINDOW_MS))
+				if (prize_detected(PRIZE_WINDOW_MS))
 					end_round("Congratulations!", "You got it!");
 				else
 					end_round("No prize...", "Try again!");
