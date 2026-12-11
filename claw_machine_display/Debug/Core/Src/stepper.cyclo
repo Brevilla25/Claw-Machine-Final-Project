@@ -1,0 +1,7 @@
+../Core/Src/stepper.c:40:13:write_coils	2
+../Core/Src/stepper.c:48:6:Stepper_Init	1
+../Core/Src/stepper.c:54:6:Stepper_MoveSteps	1
+../Core/Src/stepper.c:63:6:Stepper_MoveMM	1
+../Core/Src/stepper.c:68:9:Stepper_IsBusy	1
+../Core/Src/stepper.c:73:9:Stepper_GetPosition	1
+../Core/Src/stepper.c:78:6:Stepper_Tick	5

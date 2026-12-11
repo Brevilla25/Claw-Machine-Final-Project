@@ -1,0 +1,7 @@
+../Core/Src/stepper.c:40:13:write_coils	24	static
+../Core/Src/stepper.c:48:6:Stepper_Init	8	static
+../Core/Src/stepper.c:54:6:Stepper_MoveSteps	16	static,ignoring_inline_asm
+../Core/Src/stepper.c:63:6:Stepper_MoveMM	16	static
+../Core/Src/stepper.c:68:9:Stepper_IsBusy	16	static
+../Core/Src/stepper.c:73:9:Stepper_GetPosition	16	static
+../Core/Src/stepper.c:78:6:Stepper_Tick	24	static
